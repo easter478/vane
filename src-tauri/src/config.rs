@@ -156,7 +156,7 @@ impl AlertRule {
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
 pub struct Alerts {
-    /// "text": only the number flashes; "screen": the whole screen flashes
+    /// "text": only the number flashes; "pulse": only the number pulses, always readable; "screen": the whole screen flashes
     pub style: String,
     /// show readings in green while they're fine
     pub green: bool,
@@ -183,6 +183,11 @@ impl Default for Alerts {
 pub const THEMES: &[(&str, &str, bool, bool)] = &[
     ("telemetry", "Telemetry", true, true),
     ("telemetry-white", "Telemetry white", true, true),
+    ("ledger", "Ledger", true, true),
+    ("heartbeat", "Heartbeat", true, true),
+    ("equalizer", "Equalizer", true, true),
+    ("split", "Split", true, true),
+    ("halo", "Halo", true, true),
     ("afterglow", "Afterglow", true, true),
     ("chronograph", "Chronograph", true, true),
     ("plasma", "Plasma", true, true),
@@ -326,6 +331,12 @@ pub struct Config {
     pub openrgb_skip: Vec<String>,
     /// other OpenRGB devices (keyboards, Stream Deck…) the user switched on
     pub openrgb_include: Vec<String>,
+    /// answer read-only stats requests (FPS, frame times, temperatures) from the home network,
+    /// for the Proxmox "PC Stats" page and the Lian Li Universal Screen
+    pub share_stats: bool,
+    pub share_port: u16,
+    /// who may read them: comma-separated IPv4 addresses or ranges like 192.168.88.0/24
+    pub share_allow: String,
     #[serde(default)]
     pub version: u32,
 }
@@ -371,6 +382,9 @@ impl Default for Config {
             openrgb_include: Vec::new(),
             start_afterburner: true,
             alerts: Alerts::default(),
+            share_stats: true,
+            share_port: 8792,
+            share_allow: "192.168.88.0/24".into(),
             version: 3,
         }
     }

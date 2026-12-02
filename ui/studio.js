@@ -133,7 +133,7 @@ function renderStudio(force) {
       ${c.background === "solid" ? `<label class="field"><span>Background colour</span><input type="color" id="st-solid" value="${esc(c.solid)}"></label>` : face ? `<div class="field"><span>Design colour</span><div class="swatches"><input type="color" id="st-fcol" value="${esc(c.face_color || c.accent)}" aria-label="Design colour">${c.face_color ? `<button class="linkish" id="st-fcol-reset">Design's own</button>` : ""}</div></div>` : "<div></div>"}
     </div>
     ${face ? `<div class="row2">
-      <label class="field"><span>Number size <b>${Math.round(ns * 100)}%</b></span><input type="range" id="st-num" min="0.6" max="1.6" step="0.05" value="${ns}"></label>
+      <label class="field"><span>Number size <b>${Math.round(ns * 100)}%</b></span><input type="range" id="st-num" min="0.6" max="5" step="0.05" value="${ns}"></label>
       <label class="field"><span>Label size <b>${Math.round(ls * 100)}%</b></span><input type="range" id="st-lbl" min="0.6" max="1.8" step="0.05" value="${ls}"></label>
     </div>` : ""}
     <div class="row2">
@@ -153,7 +153,7 @@ function renderStudio(force) {
       const v = pieceOf(p.id), k = v.size || 1, changed = v.hide || v.x || v.y || Math.abs(k - 1) > 0.001;
       return `<div class="prow${v.hide ? " off" : ""}" aria-current="${studio.psel === p.id}">
         <button class="pname" data-psel="${esc(p.id)}">${esc(p.name)}</button>
-        <input type="range" data-psize="${esc(p.id)}" min="0.3" max="2.5" step="0.05" value="${k}" aria-label="Size of ${esc(p.name)}">
+        <input type="range" data-psize="${esc(p.id)}" min="0.3" max="6" step="0.05" value="${k}" aria-label="Size of ${esc(p.name)}">
         <b class="pv">${Math.round(k * 100)}%</b>
         <button class="switch" role="switch" data-pshow="${esc(p.id)}" aria-checked="${!v.hide}" aria-label="Show ${esc(p.name)}"></button>
         ${changed ? `<button class="linkish" data-preset="${esc(p.id)}">Reset</button>` : "<span></span>"}
@@ -174,7 +174,7 @@ function renderStudio(force) {
     ed = `<div class="wed">
       <div class="row2">
         <label class="field"><span>Type</span><select id="sw-kind">${meta.widgets.map((k) => `<option value="${k.id}"${k.id === w.kind ? " selected" : ""}>${esc(k.name)}</option>`).join("")}</select></label>
-        ${["clock", "date"].includes(w.kind) ? "<div></div>" : w.kind === "text" ? `<label class="field"><span>Words</span><input type="text" id="sw-label" value="${esc(w.label)}" maxlength="40"></label>` : `<label class="field"><span>Shows</span><select id="sw-sensor">${sensorOptions(w.sensor, "Choose a reading")}</select></label>`}
+        ${["clock", "date", "divider"].includes(w.kind) ? "<div></div>" : w.kind === "text" ? `<label class="field"><span>Words</span><input type="text" id="sw-label" value="${esc(w.label)}" maxlength="40"></label>` : `<label class="field"><span>Shows</span><select id="sw-sensor">${sensorOptions(w.sensor, "Choose a reading")}</select></label>`}
       </div>
       <label class="field"><span>Size <b>${Math.round(w.size * 100)}%</b></span><input type="range" id="sw-size" min="0.3" max="3" step="0.05" value="${w.size}"></label>
       <div class="field"><span>Colour</span><div class="swatches"><div class="seg" id="sw-color">${colors.map((k) => `<button data-v="${k}" aria-pressed="${w.color === k}">${COLOR_NAMES[k]}</button>`).join("")}</div><input type="color" id="sw-color-custom" value="${own ? esc(w.color) : esc(c.accent)}" aria-label="Own colour"></div></div>
@@ -183,7 +183,7 @@ function renderStudio(force) {
       <div class="addrow"><button class="btn small" id="sw-dup">Duplicate</button><button class="btn small" id="sw-remove">Remove</button></div>
     </div>`;
   }
-  $("#st-parts").innerHTML = `<div class="witems">${items}</div>${ed}<div class="field" style="margin-top:14px"><span>Add a part</span><div class="addrow">${meta.widgets.map((k) => `<button class="btn small" data-add="${k.id}">${esc(k.name)}</button>`).join("")}</div></div>`;
+  $("#st-parts").innerHTML = `<div class="witems">${items}</div>${ed}<div style="margin-top:14px;display:grid;gap:12px">${partButtons("Add a part")}</div>`;
 
   // my designs
   const mine = Object.keys(cfg.my_themes);
@@ -278,7 +278,7 @@ $("#st-parts").addEventListener("click", (e) => {
   const add = e.target.closest("[data-add]");
   if (add) {
     const kind = add.dataset.add;
-    const sensor = ["clock", "date", "text"].includes(kind) ? "" : PART_SENSOR[kind] || "cpu.load";
+    const sensor = ["clock", "date", "text", "divider"].includes(kind) ? "" : PART_SENSOR[kind] || "cpu.load";
     stEdit((c) => { c.widgets.push({ kind, sensor, x: 0.5, y: 0.5, size: 1, color: kind === "clock" ? "accent" : kind === "date" ? "text" : ["value", "gauge", "bar", "graph"].includes(kind) ? "heat" : "accent", label: kind === "text" ? "Vane" : "", plate: false }); studio.sel = c.widgets.length - 1; });
     return;
   }

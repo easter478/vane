@@ -691,6 +691,19 @@ pub const WIDGETS: &[(&str, &str, f32, f32)] = &[
     ("segments", "Segment bar", 0.56, 0.12),
     ("frames", "Frame graph", 0.62, 0.2),
     ("orb", "Plasma orb", 0.6, 0.6),
+    ("frametime", "Frame time graph", 0.64, 0.24),
+    ("trace", "Pulse trace", 0.72, 0.2),
+    ("columns", "History columns", 0.6, 0.3),
+    ("linechart", "Line chart", 0.6, 0.2),
+    ("meter", "Meter strip", 0.6, 0.035),
+    ("thinring", "Thin ring", 0.6, 0.6),
+    ("ticks", "Tick dial", 0.7, 0.7),
+    ("track", "Outer track", 0.86, 0.86),
+    ("subdial", "Sub-dial", 0.32, 0.32),
+    ("comets", "Comet ring", 0.8, 0.8),
+    ("dashes", "Turning ring", 0.74, 0.74),
+    ("dot", "Live dot", 0.05, 0.05),
+    ("divider", "Divider", 0.6, 0.02),
 ];
 
 pub fn widget_box(kind: &str) -> (f32, f32) {
@@ -1040,12 +1053,12 @@ fn draw_widget(pm: &mut Pixmap, f: &mut Fonts, w: &crate::config::Widget, cfg: &
             f.draw(pm, 1, &val_text(&v), bh * 0.2, x0 + bw * 0.95, y0 + bh * 0.24, 2, col, 1.0);
             spark(pm, &v.history, x0 + bw * 0.05, y0 + bh * 0.32, bw * 0.9, bh * 0.58, col);
         }
-        "ring" | "dial" | "rev" | "segments" | "frames" | "orb" => {
+        "ring" | "dial" | "rev" | "segments" | "frames" | "orb" | "frametime" | "trace" | "columns" | "linechart" | "meter" | "thinring" | "ticks" | "track" | "subdial" | "comets" | "dashes" | "dot" | "divider" => {
             let mut rd = faces::read(sensors, &w.sensor);
             rd.alert = text_alert(sensors, &w.sensor);
             let f0 = f.outline;
             f.outline = 0.0;
-            faces::part(pm, f, &w.kind, &rd, cx, cy, bw, bh, col, txt, &w.label, w.plate, t);
+            faces::part(pm, f, sensors, &w.kind, &rd, cx, cy, bw, bh, col, txt, &w.label, w.plate, t);
             f.outline = f0;
         }
         _ => {}
@@ -1096,6 +1109,16 @@ fn alert_level(a: &Alerts, sensors: &SensorState, id: &str, t: f32) -> Option<([
     if id == "fps" && v <= 1.0 {
         return None; // no game in front
     }
+    let wave = |hz: f32| 0.5 + 0.5 * (t * std::f32::consts::TAU * hz).sin();
+    if a.style == "pulse" {
+        // the number never fades back to its normal colour, so it stays readable while it pulses
+        return match rule.level(v) {
+            2 => Some((ALERT_RED, 0.62 + 0.38 * wave(2.2), 2)),
+            1 => Some((ALERT_YELLOW, 0.62 + 0.38 * wave(1.2), 1)),
+            _ if a.green => Some((ALERT_GREEN, 1.0, 0)),
+            _ => None,
+        };
+    }
     match rule.level(v) {
         2 => Some((ALERT_RED, if (t * 3.0).fract() < 0.55 { 1.0 } else { 0.12 }, 2)),
         1 => Some((ALERT_YELLOW, 0.35 + 0.65 * (0.5 + 0.5 * (t * std::f32::consts::TAU * 1.2).sin()), 1)),
@@ -1108,10 +1131,21 @@ fn text_alert(sensors: &SensorState, id: &str) -> Option<([u8; 3], f32)> {
     ALERT.with(|c| c.borrow().as_ref().and_then(|(a, t)| alert_level(a, sensors, id, *t)).map(|(c, k, _)| (c, k)))
 }
 
+/// A warning colour that stays readable on this text: bright yellow and green get darker when the
+/// normal text is dark (light designs), so a warning number never vanishes into a white screen.
+fn readable(c: [u8; 3], base: [u8; 3]) -> [u8; 3] {
+    let luma = |c: [u8; 3]| 0.299 * c[0] as f32 + 0.587 * c[1] as f32 + 0.114 * c[2] as f32;
+    if luma(base) < 120.0 && luma(c) > 130.0 {
+        mix(c, [0, 0, 0], 0.36)
+    } else {
+        c
+    }
+}
+
 /// A value's colour, blended towards its warning colour while it warns.
 fn vc(v: &V, base: [u8; 3]) -> [u8; 3] {
     match v.alert {
-        Some((c, k)) => mix(base, c, k),
+        Some((c, k)) => mix(base, readable(c, base), k),
         None => base,
     }
 }

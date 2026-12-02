@@ -42,6 +42,8 @@ pub struct Status {
     /// OpenRGB connection for the rest of the PC's lighting, in words, and what it found
     pub pc_rgb: String,
     pub pc_devices: Vec<crate::openrgb_client::PcDevice>,
+    /// network stats sharing, in words
+    pub share: String,
 }
 
 /// Colours OpenRGB sent for one device, with a change counter.

@@ -30,6 +30,8 @@ pub struct SensorState {
     pub sources: Sources,
     /// Recent history of each smart id, for sparklines and graph widgets (60 samples).
     pub history: BTreeMap<String, Vec<f64>>,
+    /// when the last poll finished (Unix ms), so readers can tell how old the readings are
+    pub at_ms: u64,
 }
 
 #[derive(Default, Clone, Serialize)]
@@ -49,7 +51,9 @@ pub type Sensors = Arc<RwLock<SensorState>>;
 
 /// Friendly ids shown first in every sensor picker. Each maps to label patterns tried in order.
 pub const SMART: &[(&str, &str, &str, &[&str])] = &[
-    // id, label, unit, patterns ("group|label" substrings, lowercase; first match wins)
+    // id, label, unit, patterns ("group|label" substrings, lowercase; first match wins).
+    // GPU values try the NVIDIA driver (nv.*) first: it is always live, while HWiNFO's gadget
+    // values can be stale (2026-11-28: a leftover registry copy froze GPU temperature at 33 °C).
     ("fps", "FPS", "FPS", &["rtss.fps", "rtss|framerate"]),
     ("frametime", "Frame time", "ms", &["rtss.frametime", "rtss|frame time"]),
     ("fps.low1", "1% low FPS", "FPS", &["rtss|framerate 1% low", "rtss|1% low"]),
@@ -57,14 +61,14 @@ pub const SMART: &[(&str, &str, &str, &[&str])] = &[
     ("cpu.load", "CPU load", "%", &["win.cpu.load", "|total cpu usage"]),
     ("cpu.clock", "CPU clock", "MHz", &["|core clocks (avg)", "|average effective clock", "|core 0 clock", "ab.cpu.clock"]),
     ("cpu.power", "CPU power", "W", &["ab.cpu.power", "|cpu package power", "|cpu ppt"]),
-    ("gpu.temp", "GPU temperature", "°C", &["gpu|gpu temperature"]),
+    ("gpu.temp", "GPU temperature", "°C", &["nv.temp", "gpu|gpu temperature"]),
     ("gpu.hotspot", "GPU hot spot", "°C", &["gpu|gpu hot spot temperature", "gpu|hot spot"]),
-    ("gpu.load", "GPU load", "%", &["gpu|gpu core load", "gpu|gpu utilization", "gpu|gpu bus load"]),
-    ("gpu.clock", "GPU clock", "MHz", &["gpu|gpu clock"]),
+    ("gpu.load", "GPU load", "%", &["nv.load", "gpu|gpu core load", "gpu|gpu utilization", "gpu|gpu bus load"]),
+    ("gpu.clock", "GPU clock", "MHz", &["nv.clock", "gpu|gpu clock"]),
     ("gpu.voltage", "GPU voltage", "V", &["ab.gpu.voltage", "gpu|gpu core voltage", "gpu|gpu voltage"]),
-    ("gpu.power", "GPU power", "W", &["gpu|gpu power", "gpu|total board power"]),
-    ("gpu.vram", "VRAM used", "MB", &["gpu|gpu memory allocated", "gpu|gpu d3d memory dedicated", "gpu|gpu memory used"]),
-    ("gpu.fan", "GPU fan", "RPM", &["gpu|gpu fan1", "gpu|gpu fan"]),
+    ("gpu.power", "GPU power", "W", &["nv.power", "gpu|gpu power", "gpu|total board power"]),
+    ("gpu.vram", "VRAM used", "MB", &["nv.vram", "gpu|gpu memory allocated", "gpu|gpu d3d memory dedicated", "gpu|gpu memory used"]),
+    ("gpu.fan", "GPU fan", "RPM", &["nv.fan", "gpu|gpu fan1", "gpu|gpu fan"]),
     ("ram.load", "RAM used", "%", &["win.ram.load"]),
     ("ram.used", "RAM used", "GB", &["win.ram.used"]),
     ("coolant", "Coolant", "°C", &["lianli.coolant"]),
@@ -74,6 +78,22 @@ pub const SMART: &[(&str, &str, &str, &[&str])] = &[
     ("drive.temp", "Drive temperature", "°C", &["|drive temperature"]),
     ("hottest", "Hottest of CPU and GPU", "°C", &["vane.hottest"]),
 ];
+
+pub fn now_ms() -> u64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0)
+}
+
+/// RivaTuner's FPS and last frame time right now (game, fps, frame time ms), for fast sampling.
+pub fn rtss_now() -> Option<(Option<String>, f64, f64)> {
+    #[cfg(windows)]
+    {
+        win::rtss()
+    }
+    #[cfg(not(windows))]
+    {
+        None
+    }
+}
 
 pub fn smart_meta(id: &str) -> Option<(&'static str, &'static str)> {
     SMART.iter().find(|s| s.0 == id).map(|s| (s.1, s.2))
@@ -137,7 +157,9 @@ pub fn poll(state: &Sensors, cpu: &mut CpuMeter) {
         }
         let sm = win::hwinfo_shared_memory(&mut map);
         src.hwinfo_shared_memory = sm;
-        if !sm {
+        // HWiNFO's gadget values stay in the registry after HWiNFO closes or is uninstalled, frozen
+        // at its last reading, so only trust them while HWiNFO itself is running
+        if !sm && crate::system::process_running(|n| n.starts_with("hwinfo")) {
             src.hwinfo_gadget = win::hwinfo_gadget(&mut map);
         }
     }
@@ -151,6 +173,7 @@ pub fn poll(state: &Sensors, cpu: &mut CpuMeter) {
     }
     st.readings = map;
     st.sources = src;
+    st.at_ms = now_ms();
     // case fans do best following whichever of CPU and GPU is hotter right now
     let hot = ["cpu.temp", "gpu.temp"].iter().filter_map(|id| st.get(id)).map(|r| r.value).fold(f64::NAN, f64::max);
     if hot.is_finite() {

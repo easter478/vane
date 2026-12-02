@@ -233,10 +233,17 @@ let library = null;    // imported L-Connect videos
 let importing = false;
 const designPics = {}; // "kind|id|sig" -> rendered picture
 let designBusy = false;
-const WIDGET_NAMES = { value: "Number", gauge: "Gauge", bar: "Bar", clock: "Clock", date: "Date", text: "Text", graph: "Graph", ring: "Glow ring", dial: "Watch dial", rev: "Rev counter", segments: "Segment bar", frames: "Frame graph", orb: "Plasma orb" };
+const WIDGET_NAMES = { value: "Number", gauge: "Gauge", bar: "Bar", clock: "Clock", date: "Date", text: "Text", graph: "Graph", ring: "Glow ring", dial: "Watch dial", rev: "Rev counter", segments: "Segment bar", frames: "Frame graph", orb: "Plasma orb", frametime: "Frame time graph", trace: "Pulse trace", columns: "History columns", linechart: "Line chart", meter: "Meter strip", thinring: "Thin ring", ticks: "Tick dial", track: "Outer track", subdial: "Sub-dial", comets: "Comet ring", dashes: "Turning ring", dot: "Live dot", divider: "Divider" };
 // parts that show a reading (the rest are the clock, the date and plain text)
-const SENSOR_KINDS = ["value", "gauge", "bar", "graph", "ring", "dial", "rev", "segments", "frames", "orb"];
-const PART_SENSOR = { ring: "gpu.temp", dial: "cpu.temp", rev: "fps", segments: "gpu.load", frames: "fps", orb: "fps" };
+const SENSOR_KINDS = ["value", "gauge", "bar", "graph", "ring", "dial", "rev", "segments", "frames", "orb", "frametime", "trace", "columns", "linechart", "meter", "thinring", "ticks", "track", "subdial", "comets", "dashes", "dot"];
+const PART_SENSOR = { ring: "gpu.temp", dial: "cpu.temp", rev: "fps", segments: "gpu.load", frames: "fps", orb: "fps", frametime: "fps", trace: "fps", columns: "fps", linechart: "cpu.temp", meter: "gpu.load", thinring: "gpu.temp", ticks: "fps", track: "fps", subdial: "gpu.temp", comets: "fps", dashes: "fps", dot: "fps" };
+// "Add a part" buttons: the basics first, then the pieces taken from the full-screen designs
+const BASIC_PARTS = ["value", "gauge", "bar", "clock", "date", "text", "graph"];
+function partButtons(title) {
+  const btn = (k) => `<button class="btn small" data-add="${k.id}">${esc(k.name)}</button>`;
+  const basic = meta.widgets.filter((k) => BASIC_PARTS.includes(k.id)), design = meta.widgets.filter((k) => !BASIC_PARTS.includes(k.id));
+  return `<div class="field"><span>${title}</span><div class="addrow">${basic.map(btn).join("")}</div></div><div class="field"><span>From the designs</span><div class="addrow">${design.map(btn).join("")}</div></div>`;
+}
 const isFace = (c) => (c.background || "").startsWith("face:");
 function faceSlotsHtml(c) {
   return `<div class="slots">${["Big reading", "Small reading"].map((nm, i) => `<div class="slotrow"><span class="n">${i + 1}</span><select data-slot="${i}" aria-label="${nm}">${sensorOptions(c.slots[i] || "", i ? "Picks one to match" : "FPS")}</select><span class="val" data-live="${esc(c.slots[i] || "")}">${readingText(c.slots[i])}</span></div>`).join("")}</div>`;
@@ -405,8 +412,8 @@ function renderLayoutBox(c, isFan, force) {
   if (selWidget >= ws.length) selWidget = Math.max(0, ws.length - 1);
   const w = ws[selWidget];
   const top = face ? `<div style="margin-bottom:12px">${faceSlotsHtml(c)}</div>` : "";
-  const items = ws.map((x, i) => `<button class="witem" data-w="${i}" aria-pressed="${editing && i === selWidget}"><span>${esc(widgetTitle(x))}</span>${["clock", "date", "text"].includes(x.kind) ? "" : `<span class="val" data-live="${esc(x.sensor)}">${readingText(x.sensor)}</span>`}</button>`).join("") || (face ? `<p class="small muted" style="margin:0">Only the design itself. Add parts below to put them on top.</p>` : `<p class="small muted" style="margin:0">Nothing on the screen yet. Add something below.</p>`);
-  const add = `<div class="field"><span>Add to the screen</span><div class="addrow">${meta.widgets.map((k) => `<button class="btn small" data-add="${k.id}">${esc(k.name)}</button>`).join("")}</div></div>`;
+  const items = ws.map((x, i) => `<button class="witem" data-w="${i}" aria-pressed="${editing && i === selWidget}"><span>${esc(widgetTitle(x))}</span>${["clock", "date", "text", "divider"].includes(x.kind) ? "" : `<span class="val" data-live="${esc(x.sensor)}">${readingText(x.sensor)}</span>`}</button>`).join("") || (face ? `<p class="small muted" style="margin:0">Only the design itself. Add parts below to put them on top.</p>` : `<p class="small muted" style="margin:0">Nothing on the screen yet. Add something below.</p>`);
+  const add = partButtons("Add to the screen");
   let ed = "";
   if (editing && w) {
     const colors = ["heat", "accent", "text"];
@@ -414,7 +421,7 @@ function renderLayoutBox(c, isFan, force) {
     ed = `<div class="wed">
       <div class="row2">
         <div class="field"><span>Type</span><select id="w-kind">${meta.widgets.map((k) => `<option value="${k.id}"${k.id === w.kind ? " selected" : ""}>${esc(k.name)}</option>`).join("")}</select></div>
-        ${["clock", "date"].includes(w.kind) ? "<div></div>" : w.kind === "text" ? `<label class="field"><span>Words</span><input type="text" id="w-label" value="${esc(w.label)}" maxlength="40"></label>` : `<label class="field"><span>Shows</span><select id="w-sensor">${sensorOptions(w.sensor, "Choose a reading")}</select></label>`}
+        ${["clock", "date", "divider"].includes(w.kind) ? "<div></div>" : w.kind === "text" ? `<label class="field"><span>Words</span><input type="text" id="w-label" value="${esc(w.label)}" maxlength="40"></label>` : `<label class="field"><span>Shows</span><select id="w-sensor">${sensorOptions(w.sensor, "Choose a reading")}</select></label>`}
       </div>
       <label class="field"><span>Size <b>${Math.round(w.size * 100)}%</b></span><input type="range" id="w-size" min="0.3" max="3" step="0.05" value="${w.size}"></label>
       <div class="field"><span>Colour</span><div class="swatches"><div class="seg" id="w-color">${colors.map((k) => `<button data-v="${k}" aria-pressed="${w.color === k}">${COLOR_NAMES[k]}</button>`).join("")}</div><input type="color" id="w-color-custom" value="${custom ? w.color : c.accent}" aria-label="Own colour"${custom ? ' class="on"' : ""}></div></div>
@@ -502,7 +509,7 @@ $("#scr-layout-box").addEventListener("click", (e) => {
   const add = e.target.closest("[data-add]");
   if (add) {
     const kind = add.dataset.add;
-    const sensor = ["clock", "date", "text"].includes(kind) ? "" : PART_SENSOR[kind] || "cpu.load";
+    const sensor = ["clock", "date", "text", "divider"].includes(kind) ? "" : PART_SENSOR[kind] || "cpu.load";
     editScreen((c) => { c.widgets.push({ kind, sensor, x: 0.5, y: 0.5, size: 1, color: kind === "clock" ? "accent" : kind === "date" ? "text" : "heat", label: kind === "text" ? "Vane" : "", plate: c.plates }); selWidget = c.widgets.length - 1; });
     renderScreens(true); return;
   }
@@ -930,6 +937,10 @@ function renderSettings() {
   setSwitch($("#set-screens"), cfg.screens_on);
   setSwitch($("#set-ab"), cfg.start_afterburner !== false);
   const st = snap.status;
+  setSwitch($("#set-share"), cfg.share_stats !== false);
+  $("#share-state").textContent = st.share || "Read-only, for the Proxmox PC Stats page and the Lian Li Universal Screen.";
+  $("#share-port").textContent = cfg.share_port || 8792;
+  if (document.activeElement !== $("#set-share-allow")) $("#set-share-allow").value = cfg.share_allow ?? "192.168.88.0/24";
   $("#lc-state").textContent = st.lconnect_running ? "L-Connect 3 is running" : st.paused ? "L-Connect 3 has the devices" : "L-Connect 3 is off";
   $("#lc-sub").textContent = st.lconnect_running ? "Turn it off so Vane can drive the screens and fans. Windows asks for admin." : "Its services and startup task stay disabled until you turn it back on.";
   $("#lc-btn").textContent = st.lconnect_running ? "Turn off" : lcConfirm ? "Click again to hand over" : "Turn back on";
@@ -971,6 +982,8 @@ $("#set-auto").onclick = () => { cfg.start_with_windows = !cfg.start_with_window
 $("#set-tray").onclick = () => { cfg.close_to_tray = !cfg.close_to_tray; save(); renderSettings(); };
 $("#set-screens").onclick = () => { cfg.screens_on = !cfg.screens_on; save(); renderSettings(); };
 $("#set-ab").onclick = () => { cfg.start_afterburner = cfg.start_afterburner === false; save(); renderSettings(); };
+$("#set-share").onclick = () => { cfg.share_stats = cfg.share_stats === false; save(); renderSettings(); toast(cfg.share_stats ? "Sharing stats on the network" : "Stats sharing is off"); };
+$("#set-share-allow").onchange = (e) => { cfg.share_allow = e.target.value.trim(); save(); toast("Saved"); };
 $("#set-all").closest("details").addEventListener("toggle", renderSettings);
 $("#lc-btn").onclick = async () => {
   if (snap.status.lconnect_running) { await lconnect(false); return; }
@@ -1033,10 +1046,15 @@ $("#ov-img-cooler").dataset.preview = "cooler";
   setInterval(pullPreviews, 200);
   const sp = await invoke("start_page").catch(() => null);
   if (sp) { const [pg, extra] = sp.split(":"); go(pg); if (extra === "edit") setTimeout(() => $("#scr-edit-layout").click(), 300); if (extra === "fan") { const f = fanScreens()[0]; if (f) { selScreen = f.key; renderScreens(true); renderDesignPics(); } }
-    // --page=studio:<design>[+demo] opens the studio on a built-in design (for screenshots); +demo moves a few pieces
+    // --page=studio:<design>[+demo|+s=<sensor>] opens the studio on a built-in design (for screenshots); +demo moves a few pieces, +s= sets the big reading
     if (pg === "studio" && extra && extra !== "fan") {
-      const [id, demo] = extra.split("+"); const t = meta.themes.find((x) => x.id === id);
-      if (t) { const c = clone(t.config); if (demo) c.face_parts = { num: { x: 0, y: 0.05, size: 1.35, hide: false }, graph: { x: 0, y: -0.43, size: 0.8, hide: false }, captions: { x: 0, y: 0, size: 1, hide: true }, sub_value: { x: 0.04, y: 0, size: 1.4, hide: false } }; await openStudio(c, "", true); if (demo) { studio.psel = "num"; renderStudio(true); } }
+      const W = (kind, sensor, x, y, size) => ({ kind, sensor, x, y, size, color: "heat", label: "", plate: false });
+      const PARTS = { parts1: [W("ticks", "cpu.load", 0.27, 0.27, 0.62), W("thinring", "gpu.temp", 0.73, 0.27, 0.72), W("subdial", "cpu.temp", 0.27, 0.73, 1.25), W("comets", "cpu.load", 0.73, 0.73, 0.55), W("dashes", "cpu.load", 0.73, 0.73, 0.42), W("dot", "cpu.load", 0.5, 0.5, 1.4)],
+        parts2: [W("trace", "cpu.load", 0.5, 0.13, 1.1), W("columns", "cpu.load", 0.5, 0.36, 1.2), W("linechart", "cpu.temp", 0.5, 0.58, 1.3), W("meter", "gpu.load", 0.5, 0.72, 1.3), W("divider", "", 0.5, 0.77, 1.3), W("frametime", "cpu.load", 0.5, 0.88, 1.1)],
+        parts3: [W("track", "cpu.load", 0.5, 0.5, 1.05)] };
+      if (PARTS[extra]) { const c = stBlank(); c.widgets = PARTS[extra]; await openStudio(c, "", true); }
+      const [id, demo] = extra.split("+"); const t = !PARTS[extra] && meta.themes.find((x) => x.id === id);
+      if (t) { const c = clone(t.config); if (demo && demo.startsWith("s=")) { c.slots[0] = demo.slice(2); } else if (demo) c.face_parts = { num: { x: 0, y: 0.05, size: 1.35, hide: false }, graph: { x: 0, y: -0.43, size: 0.8, hide: false }, captions: { x: 0, y: 0, size: 1, hide: true }, sub_value: { x: 0.04, y: 0, size: 1.4, hide: false } }; await openStudio(c, "", true); if (demo) { studio.psel = "num"; renderStudio(true); } }
     }
   }
   // designs show live readings; refresh their pictures now and then while the page is open

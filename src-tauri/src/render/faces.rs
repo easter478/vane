@@ -3,7 +3,7 @@
 //! background is "face:<name>", so "Same look on all LCD fans" shares the face while each fan keeps
 //! its own readings.
 
-use super::{arc, circle, glow, hex, line, mix, paint, rect, rgba, rrect, Fonts, ScreenState};
+use super::{arc, circle, glow, hex, line, mix, paint, polyline, readable, rect, rgba, rrect, Fonts, ScreenState};
 use crate::config::ScreenConfig;
 use crate::sensors::{smart_meta, SensorState};
 use std::f32::consts::{PI, TAU};
@@ -20,7 +20,7 @@ pub const MONO_R: u8 = 15; // Cascadia Mono regular
 pub const BLACK: u8 = 16; // Segoe UI Black
 pub const BOLD: u8 = 17; // Segoe UI Variable bold
 
-pub const FACES: &[&str] = &["telemetry", "telemetry-white", "afterglow", "chronograph", "plasma", "porcelain", "instrument", "frost", "poster"];
+pub const FACES: &[&str] = &["telemetry", "telemetry-white", "ledger", "heartbeat", "equalizer", "split", "halo", "afterglow", "chronograph", "plasma", "porcelain", "instrument", "frost", "poster"];
 
 // ------------------------------------------------------------------ readings
 
@@ -70,7 +70,7 @@ impl Rd {
     /// Colour for this reading's number: the warning colour while it flashes, else `base`.
     fn col(&self, base: [u8; 3]) -> [u8; 3] {
         match self.alert {
-            Some((c, k)) => mix(base, c, k),
+            Some((c, k)) => mix(base, readable(c, base), k),
             None => base,
         }
     }
@@ -181,6 +181,32 @@ pub const PIECES: &[(&str, &str, &str, f32, f32, f32, f32)] = &[
     ("poster", "sub_bar", "Small reading bar", 0.5, 0.665, 0.6, 0.04),
     ("poster", "sub_label", "Small reading label", 0.25, 0.752, 0.12, 0.045),
     ("poster", "sub_value", "Small reading value", 0.73, 0.752, 0.16, 0.045),
+    ("ledger", "label", "Big reading label", 0.5, 0.268, 0.24, 0.05),
+    ("ledger", "num", "Big number", 0.5, 0.41, 0.55, 0.2),
+    ("ledger", "graph", "Line chart", 0.5, 0.61, 0.6, 0.12),
+    ("ledger", "divider", "Divider", 0.5, 0.715, 0.6, 0.02),
+    ("ledger", "sub_label", "Small reading label", 0.36, 0.778, 0.14, 0.045),
+    ("ledger", "sub_value", "Small reading value", 0.62, 0.77, 0.2, 0.065),
+    ("heartbeat", "dot", "Beating dot", 0.41, 0.253, 0.04, 0.04),
+    ("heartbeat", "label", "Big reading label", 0.52, 0.253, 0.26, 0.05),
+    ("heartbeat", "num", "Big number", 0.5, 0.44, 0.5, 0.2),
+    ("heartbeat", "trace", "Pulse trace", 0.5, 0.64, 0.8, 0.16),
+    ("heartbeat", "sub_value", "Small reading", 0.5, 0.778, 0.34, 0.075),
+    ("equalizer", "columns", "History columns", 0.5, 0.51, 0.68, 0.36),
+    ("equalizer", "label", "Big reading label", 0.5, 0.235, 0.26, 0.05),
+    ("equalizer", "num", "Big number", 0.5, 0.47, 0.5, 0.18),
+    ("equalizer", "sub_value", "Small reading", 0.5, 0.79, 0.4, 0.06),
+    ("split", "label", "Big reading label", 0.5, 0.258, 0.26, 0.05),
+    ("split", "num", "Big number", 0.5, 0.47, 0.55, 0.2),
+    ("split", "meter", "Meter strip", 0.5, 0.63, 0.68, 0.03),
+    ("split", "sub_label", "Small reading label", 0.29, 0.743, 0.14, 0.045),
+    ("split", "sub_value", "Small reading value", 0.66, 0.735, 0.2, 0.075),
+    ("split", "sub_bar", "Small reading bar", 0.5, 0.813, 0.52, 0.025),
+    ("halo", "ring", "Ring", 0.5, 0.5, 0.86, 0.86),
+    ("halo", "label", "Big reading label", 0.5, 0.318, 0.26, 0.045),
+    ("halo", "num", "Big number", 0.5, 0.46, 0.45, 0.18),
+    ("halo", "graph", "Mini graph", 0.5, 0.635, 0.32, 0.07),
+    ("halo", "sub_value", "Small reading", 0.5, 0.737, 0.3, 0.05),
 ];
 
 pub fn piece_face(face: &str) -> &str {
@@ -200,7 +226,7 @@ pub(super) struct O<'a> {
 
 impl<'a> O<'a> {
     pub fn from(cfg: &'a ScreenConfig) -> O<'a> {
-        let g = |v: f32| if v <= 0.01 { 1.0 } else { v.clamp(0.5, 2.0) };
+        let g = |v: f32| if v <= 0.01 { 1.0 } else { v.clamp(0.5, 6.0) };
         O {
             n: g(cfg.num_size),
             l: g(cfg.label_size),
@@ -218,7 +244,7 @@ impl<'a> O<'a> {
             show: !p.map(|p| p.hide).unwrap_or(false),
             ax: ax * s,
             ay: ay * s,
-            k: p.map(|p| if p.size <= 0.01 || !p.size.is_finite() { 1.0 } else { p.size.clamp(0.2, 4.0) }).unwrap_or(1.0),
+            k: p.map(|p| if p.size <= 0.01 || !p.size.is_finite() { 1.0 } else { p.size.clamp(0.2, 8.0) }).unwrap_or(1.0),
             dx: p.map(|p| fin(p.x)).unwrap_or(0.0) * s,
             dy: p.map(|p| fin(p.y)).unwrap_or(0.0) * s,
         }
@@ -400,11 +426,257 @@ fn cached(st: &mut ScreenState, pm: &mut Pixmap, key: String, make: impl FnOnce(
 
 /// Gauges taken from the full-screen designs, placed as parts in a custom layout.
 /// (cx, cy) is the centre, bw × bh the part's box, col its colour, tc the text colour.
-pub(super) fn part(pm: &mut Pixmap, f: &mut Fonts, kind: &str, m: &Rd, cx: f32, cy: f32, bw: f32, bh: f32, col: [u8; 3], tc: [u8; 3], label: &str, plate: bool, t: f32) {
+pub(super) fn part(pm: &mut Pixmap, f: &mut Fonts, sensors: &SensorState, kind: &str, m: &Rd, cx: f32, cy: f32, bw: f32, bh: f32, col: [u8; 3], tc: [u8; 3], label: &str, plate: bool, t: f32) {
     let cap = if label.is_empty() { m.name.clone() } else { label.to_uppercase() };
     let fr = m.frac();
     let shade = Color::from_rgba8(0, 0, 0, 120);
+    let (x0, y0) = (cx - bw / 2.0, cy - bh / 2.0);
+    let boxed = |pm: &mut Pixmap| {
+        if plate {
+            rrect(pm, x0, y0, bw, bh, (bh * 0.12).min(bw * 0.05), shade);
+        }
+    };
+    let disc = |pm: &mut Pixmap| {
+        if plate {
+            circle(pm, cx, cy, bw * 0.5, shade);
+        }
+    };
     match kind {
+        // ---- pieces taken from the full-screen designs
+        "trace" => {
+            // Heartbeat: a pulse line that beats faster as the reading climbs
+            boxed(pm);
+            let bps = 0.6 + 1.6 * fr;
+            let (xl, w, yb, amp) = (x0 + bw * 0.03, bw * 0.94, cy + bh * 0.14, bh * 0.58);
+            let n = 140;
+            let pts: Vec<(f32, f32)> = (0..n)
+                .map(|i| {
+                    let xn = i as f32 / (n - 1) as f32;
+                    let ph = ((xn * 2.6 - t * bps) % 1.0 + 1.0) % 1.0;
+                    (xl + w * xn, yb + heartbeat_wave(ph) * amp)
+                })
+                .collect();
+            let lw = (bh * 0.04).max(1.5);
+            for q in 0..4 {
+                let a = q * n / 4;
+                let b = ((q + 1) * n / 4).min(n - 1);
+                polyline(pm, &pts[a..=b], lw, rgba(m.col(col), 0.35 + 0.65 * (q as f32 + 1.0) / 4.0));
+            }
+            let (hx, hy) = pts[n - 1];
+            glow(pm, hx, hy, bh * 0.25, col, 0.5);
+            circle(pm, hx, hy, lw * 1.5, rgba(m.col(col), 1.0));
+        }
+        "columns" => {
+            // Equalizer: columns of the last readings
+            boxed(pm);
+            let n = 24;
+            let h = tail(&m.hist, n);
+            let top = (h.iter().copied().fold(0.0f64, f64::max) * 1.25).max(1.0);
+            let cw = bw / n as f32;
+            for i in 0..n {
+                let v = if i + h.len() >= n { h[i + h.len() - n] } else { 0.0 };
+                let hh = ((v / top) as f32 * bh).max(bh * 0.05);
+                let last = i == n - 1;
+                rrect(pm, x0 + i as f32 * cw + cw * 0.15, y0 + bh - hh, cw * 0.7, hh, cw * 0.35, rgba(if last { m.col(col) } else { col }, if last { 1.0 } else { 0.28 }));
+            }
+        }
+        "linechart" => {
+            // Ledger: line chart of the last minute
+            boxed(pm);
+            let h = tail(&m.hist, 60);
+            let (gx, gw, gy, gh) = (x0 + bw * 0.02, bw * 0.96, y0 + bh * 0.08, bh * 0.84);
+            line(pm, gx, gy + gh, gx + gw, gy + gh, (bh * 0.012).max(1.0), rgba(tc, 0.3));
+            if h.len() >= 2 {
+                let lo = h.iter().copied().fold(f64::MAX, f64::min);
+                let hi = h.iter().copied().fold(f64::MIN, f64::max);
+                let span = (hi - lo).max(1.0);
+                let pts: Vec<(f32, f32)> = h.iter().enumerate().map(|(i, v)| (gx + gw * (60 - h.len() + i) as f32 / 59.0, gy + gh - ((v - lo) / span) as f32 * gh * 0.9)).collect();
+                let mut area = pts.clone();
+                area.push((pts[pts.len() - 1].0, gy + gh));
+                area.push((pts[0].0, gy + gh));
+                poly(pm, &area, rgba(col, 0.14));
+                let lw = (bh * 0.035).max(1.5);
+                polyline(pm, &pts, lw, rgba(m.col(col), 1.0));
+                let (lx, ly) = pts[pts.len() - 1];
+                circle(pm, lx, ly, lw * 2.0, rgba(m.col(col), 1.0));
+                circle(pm, lx, ly, lw * 0.9, rgba([255, 255, 255], 1.0));
+            }
+        }
+        "meter" => {
+            // Split: a slim meter strip
+            let r = bh / 2.0;
+            rrect(pm, x0, y0, bw, bh, r, rgba(tc, 0.24));
+            rrect(pm, x0, y0, (bw * fr).max(bh), bh, r, rgba(m.col(col), 1.0));
+        }
+        "frametime" => {
+            // Telemetry: frame time bars (spikes in red) with frame time and 1% low captions
+            boxed(pm);
+            let fps_mode = m.id == "fps";
+            let mut h: Vec<f64> = if fps_mode {
+                let ft = sensors.history.get("frametime").cloned().unwrap_or_default();
+                if ft.is_empty() { m.hist.iter().filter(|v| **v > 1.0).map(|v| 1000.0 / v).collect() } else { ft }
+            } else {
+                m.hist.clone()
+            };
+            if h.len() > 60 {
+                h = h.split_off(h.len() - 60);
+            }
+            let (cap_l, cap_r) = if fps_mode {
+                let low = sensors.get("fps.low1").map(|r| r.value).or_else(|| {
+                    let mut v: Vec<f64> = h.iter().copied().filter(|x| *x > 0.0).collect();
+                    v.sort_by(|a, b| b.partial_cmp(a).unwrap_or(std::cmp::Ordering::Equal));
+                    v.get(v.len() / 100).map(|ft| 1000.0 / ft)
+                });
+                ("FRAME TIME".to_string(), format!("1% LOW {}", low.map(|v| (v.round() as i64).to_string()).unwrap_or("--".into())))
+            } else {
+                let peak = h.iter().copied().fold(f64::MIN, f64::max);
+                (cap.clone(), format!("PEAK {}", if peak > f64::MIN { format!("{}", peak.round() as i64) } else { "--".into() }))
+            };
+            let (gx, gw, gy, gh) = (x0 + bw * 0.03, bw * 0.94, y0 + bh * 0.08, bh * 0.62);
+            line(pm, gx, gy + gh, gx + gw, gy + gh, (bh * 0.01).max(1.0), rgba(tc, 0.2));
+            if !h.is_empty() {
+                let mut srt = h.clone();
+                srt.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+                let med = srt[srt.len() / 2];
+                let (lo, hi) = if fps_mode { (0.0, (med * 2.2).max(*srt.last().unwrap()).max(1.0)) } else { (srt[0] - (srt.last().unwrap() - srt[0]).max(1.0) * 0.3, srt.last().unwrap() + 0.5) };
+                let b1 = gw / 60.0;
+                let off_x = gx + gw - b1 * h.len() as f32;
+                for (i, v) in h.iter().enumerate() {
+                    let hh = (gh * ((v - lo) / (hi - lo)) as f32).clamp(bh * 0.03, gh);
+                    let pos = (60 - h.len() + i) as f32 / 60.0;
+                    let c = if fps_mode && *v > med * 1.4 { rgba([224, 49, 49], 1.0) } else { rgba(col, 0.3 + 0.7 * pos) };
+                    rect(pm, off_x + i as f32 * b1 + b1 * 0.18, gy + gh - hh, b1 * 0.64, hh, c);
+                }
+            }
+            let y = y0 + bh * 0.93;
+            txt(f, pm, MONO_R, &cap_l, bh * 0.15, gx, y, 0, tc, 0.7, bh * 0.015);
+            txt(f, pm, MONO_R, &cap_r, bh * 0.15, gx + gw, y, 2, tc, 1.0, bh * 0.015);
+        }
+        "subdial" => {
+            // Chronograph: a small dial with a hand
+            let r = bw * 0.47;
+            disc(pm);
+            ring(pm, cx, cy, r, (bw * 0.012).max(1.0), rgba(col, 0.6));
+            let sa = |q: f32| PI * 0.75 + q * PI * 1.5;
+            for i in 0..=12 {
+                let big = i % 3 == 0;
+                let l = bw * if big { 0.085 } else { 0.045 };
+                tick(pm, cx, cy, sa(i as f32 / 12.0), r - bw * 0.04 - l, r - bw * 0.04, bw * if big { 0.018 } else { 0.01 }, rgba(tc, if big { 1.0 } else { 0.45 }));
+            }
+            txt(f, pm, SEMI, &cap, bw * 0.075, cx, cy - r * 0.3, 1, col, 1.0, bw * 0.01);
+            f.draw(pm, SEMI, &m.short(), bw * 0.14, cx, cy + r * 0.62, 1, m.col(tc), 1.0);
+            needle(pm, cx, cy, sa(fr), r * 0.12, r * 0.78, bw * 0.03, bw * 0.008, rgba(m.col(col), 1.0));
+            circle(pm, cx, cy, bw * 0.05, rgba(col, 1.0));
+            circle(pm, cx, cy, bw * 0.02, rgba([20, 20, 20], 1.0));
+        }
+        "ticks" => {
+            // Afterglow: a ring of ticks that lights up with the reading
+            disc(pm);
+            let (r, a0, sw, n) = (bw * 0.46, PI * 0.75, PI * 1.5, 54usize);
+            let lit = fr * n as f32;
+            for i in 0..=n {
+                let q = i as f32 / n as f32;
+                let a = a0 + sw * q;
+                let maj = i % 9 == 0;
+                let on = i as f32 <= lit;
+                let c = mix(m.col(col), [255, 255, 255], q * 0.35);
+                if on && i as f32 > lit - 1.0 {
+                    let (gx, gy) = at(cx, cy, a, r - bw * 0.02);
+                    glow(pm, gx, gy, bw * 0.08, c, 0.6);
+                }
+                tick(pm, cx, cy, a, r - bw * if maj { 0.065 } else { 0.04 }, r, bw * if maj { 0.013 } else { 0.009 }, if on { rgba(c, 1.0) } else { rgba(tc, 0.24) });
+                if maj {
+                    let (lx, ly) = at(cx, cy, a, r - bw * 0.11);
+                    f.draw(pm, COND, &format!("{}", (m.min + (m.max - m.min) * q).round() as i64), bw * 0.045, lx, ly + bw * 0.016, 1, tc, if on { 0.85 } else { 0.4 });
+                }
+            }
+            txt(f, pm, COND, &cap, bw * 0.06, cx, cy - bw * 0.15, 1, tc, 0.8, bw * 0.012);
+            num_unit(f, pm, COND, &m.text, bw * 0.3, COND, m.glyph(), bw * 0.1, cx, cy + bw * 0.11, m.col(tc), bw * 0.008);
+        }
+        "track" => {
+            // Chronograph: fine outer track with numbers and a marker riding it
+            let ro = bw * 0.48;
+            let ang = |q: f32| -PI / 2.0 + (-150.0 + 300.0 * q) * PI / 180.0;
+            let n = 120usize;
+            for i in 0..=n {
+                let q = i as f32 / n as f32;
+                let (big, mid) = (i % 20 == 0, i % 5 == 0);
+                let on = q <= fr + 1e-6;
+                let c = if on { rgba(col, if big { 1.0 } else { 0.9 }) } else { rgba(tc, if big { 0.9 } else { 0.3 }) };
+                let len = bw * if big { 0.05 } else if mid { 0.032 } else { 0.018 };
+                tick(pm, cx, cy, ang(q), ro - len, ro, bw * if big { 0.009 } else if mid { 0.0055 } else { 0.0035 }, c);
+                if big {
+                    let (lx, ly) = at(cx, cy, ang(q), ro - bw * 0.09);
+                    f.draw(pm, TEXT, &format!("{}", (m.min + (m.max - m.min) * q).round() as i64), bw * 0.045, lx, ly + bw * 0.016, 1, tc, 0.85);
+                }
+            }
+            let av = ang(fr);
+            let (mx, my) = at(cx, cy, av, ro + bw * 0.012);
+            let (ca, sa2) = ((av + PI).cos(), (av + PI).sin());
+            let (px, py) = (-sa2, ca);
+            let (a1, a2) = (bw * 0.04, bw * 0.02);
+            glow(pm, mx, my, bw * 0.06, col, 0.35);
+            poly(pm, &[(mx + ca * a1, my + sa2 * a1), (mx + px * a2, my + py * a2), (mx - px * a2, my - py * a2)], rgba(m.col(col), 1.0));
+        }
+        "comets" => {
+            // Plasma: outer ring with comets that circle faster as the reading climbs
+            let r = bw * 0.46;
+            ring(pm, cx, cy, r, (bw * 0.009).max(1.0), rgba(tc, 0.24));
+            let a1 = -PI / 2.0 + TAU * fr.max(0.002);
+            arc(pm, cx, cy, r, -PI / 2.0, a1, bw * 0.035, rgba(col, 0.14));
+            arc(pm, cx, cy, r, -PI / 2.0, a1, (bw * 0.009).max(1.0), rgba(m.col(col), 1.0));
+            for c in 0..3 {
+                let head = t * (0.5 + 2.2 * fr) + c as f32 * TAU / 3.0;
+                let cc = if c == 1 { mix(col, [255, 255, 255], 0.5) } else { col };
+                for j in 0..16 {
+                    let (x, y) = at(cx, cy, head - j as f32 * 0.035, r);
+                    let fade = 1.0 - j as f32 / 16.0;
+                    circle(pm, x, y, bw * (0.0045 + 0.008 * fade), rgba(cc, 0.9 * fade * fade));
+                }
+                let (hx, hy) = at(cx, cy, head, r);
+                glow(pm, hx, hy, bw * 0.05, cc, 0.7);
+            }
+        }
+        "dashes" => {
+            // Plasma: a ring of dashes that turns faster as the reading climbs
+            let r = bw * 0.47;
+            let spin = -t * 0.25 * (0.4 + 1.6 * fr);
+            for i in 0..48 {
+                let a = spin + i as f32 / 48.0 * TAU;
+                arc(pm, cx, cy, r, a, a + TAU / 48.0 * 0.45, (bw * 0.008).max(1.0), rgba(m.col(col), 0.5));
+            }
+        }
+        "thinring" => {
+            // Halo / Porcelain / Frost: thin ring that fills from the top, with the number inside
+            disc(pm);
+            let (r, w) = (bw * 0.45, bw * 0.045);
+            ring(pm, cx, cy, r, w, rgba(tc, 0.22));
+            let (a0, a1) = (-PI / 2.0, -PI / 2.0 + TAU * fr.max(0.003));
+            let c = m.col(col);
+            arc(pm, cx, cy, r, a0, a1, w, rgba(c, 1.0));
+            let (sx, sy) = at(cx, cy, a0, r);
+            circle(pm, sx, sy, w / 2.0, rgba(c, 1.0));
+            let (ex, ey) = at(cx, cy, a1, r);
+            glow(pm, ex, ey, bw * 0.1, col, 0.3);
+            circle(pm, ex, ey, w / 2.0 + bw * 0.008, rgba([255, 255, 255], 1.0));
+            circle(pm, ex, ey, w / 2.0 - bw * 0.004, rgba(c, 1.0));
+            txt(f, pm, SEMI, &cap, bw * 0.07, cx, cy - bw * 0.14, 1, tc, 0.75, bw * 0.014);
+            num_unit(f, pm, SEMI, &m.text, bw * 0.28, TEXT, m.glyph(), bw * 0.1, cx, cy + bw * 0.1, c, bw * 0.006);
+        }
+        "dot" => {
+            // Telemetry / Heartbeat: a live dot that beats with the reading
+            let bps = 0.6 + 1.6 * fr;
+            let now = (t * bps).fract();
+            let pulse = (-((now - 0.34) / 0.08).powi(2)).exp();
+            let r = bw.min(bh) * 0.3;
+            glow(pm, cx, cy, r * 3.0, col, 0.35 * pulse);
+            circle(pm, cx, cy, r * (1.0 + 0.3 * pulse), rgba(m.col(col), 1.0));
+        }
+        "divider" => {
+            // Ledger: a thin rule
+            line(pm, x0, cy, x0 + bw, cy, (bh * 0.2).max(1.5), rgba(tc, 0.25));
+        }
+        // ---- the original parts
         "ring" => {
             let r = bw * 0.42;
             if plate {
@@ -551,6 +823,11 @@ pub(super) fn draw(pm: &mut Pixmap, f: &mut Fonts, st: &mut ScreenState, name: &
         "instrument" => instrument(pm, f, st, m, s2, round, o),
         "frost" => frost(pm, f, m, s2, t, o),
         "poster" => poster(pm, f, st, m, s2, o),
+        "ledger" => ledger(pm, f, st, m, s2, o),
+        "heartbeat" => heartbeat(pm, f, st, m, s2, t, o),
+        "equalizer" => equalizer(pm, f, st, m, s2, o),
+        "split" => split(pm, f, st, m, s2, o),
+        "halo" => halo(pm, f, st, m, s2, o),
         _ => afterglow(pm, f, st, m, s2, o),
     }
 }
@@ -1156,8 +1433,9 @@ fn poster(pm: &mut Pixmap, f: &mut Fonts, st: &mut ScreenState, m: &Rd, s2: &Rd,
     if e.show {
         let mut px = s * 0.33 * o.n;
         let w = f.width(BLACK, &m.text, px);
-        if w > s * 0.6 {
-            px *= s * 0.6 / w;
+        let cap = s * 0.6 * o.n.max(1.0); // a bigger number size lets it grow past the column
+        if w > cap {
+            px *= cap / w;
         }
         f.draw(pm, BLACK, &m.text, e.z(px), e.x(l - px * 0.02), e.y(cy + s * 0.1), 0, m.col(ink), 1.0);
     }
@@ -1173,5 +1451,273 @@ fn poster(pm: &mut Pixmap, f: &mut Fonts, st: &mut ScreenState, m: &Rd, s2: &Rd,
     let e = o.el("sub_value", s);
     if e.show {
         f.draw(pm, BOLD, &s2.short(), e.z(s * 0.042 * o.l), e.x(rt), e.y(cy + s * 0.265), 2, s2.col(ink), 1.0);
+    }
+}
+
+/// One heartbeat over phase 0..1: small bump, sharp spike, dip, slow wave (negative is up).
+fn heartbeat_wave(ph: f32) -> f32 {
+    let b = |c: f32, w: f32, a: f32| a * (-((ph - c) / w).powi(2)).exp();
+    b(0.15, 0.035, -0.15) + b(0.31, 0.012, 0.22) + b(0.34, 0.014, -1.0) + b(0.375, 0.013, 0.35) + b(0.66, 0.06, -0.25)
+}
+
+/// The last n values of a history, oldest first.
+fn tail(h: &[f64], n: usize) -> Vec<f64> {
+    h[h.len().saturating_sub(n)..].to_vec()
+}
+
+/// Colour for the small reading's value on the light designs: temperature colours, else `ink`.
+fn sub_col(s2: &Rd, ink: [u8; 3]) -> [u8; 3] {
+    s2.col(s2.temp().map(|v| ramp(TEMP_LIGHT, v)).unwrap_or(ink))
+}
+
+/// I: ledger. Ruled white paper, a big fixed-width number and a line chart of the last minute.
+fn ledger(pm: &mut Pixmap, f: &mut Fonts, st: &mut ScreenState, m: &Rd, s2: &Rd, o: O) {
+    let s = pm.width() as f32;
+    let (cx, cy) = (s / 2.0, s / 2.0);
+    let acc = o.acc.unwrap_or(hex("#2563eb"));
+    let (ink, muted) = (hex("#0f1720"), hex("#545d6b"));
+    cached(st, pm, format!("ledger{s}"), |p| {
+        p.fill(rgba(hex("#f8f9fb"), 1.0));
+        let mut y = s * 0.06;
+        while y < s {
+            line(p, 0.0, y, s, y, s * 0.0018, rgba(hex("#e5e8ee"), 1.0));
+            y += s * 0.06;
+        }
+        line(p, s * 0.14, 0.0, s * 0.14, s, s * 0.0022, rgba(hex("#f2c6c6"), 1.0));
+    });
+    let e = o.el("label", s);
+    if e.show {
+        txt(f, pm, MONO, &m.name, e.z(s * 0.043 * o.l), e.x(cx), e.y(cy - s * 0.22), 1, acc, 1.0, e.z(s * 0.01));
+    }
+    let e = o.el("num", s);
+    if e.show {
+        num_unit(f, pm, MONO, &m.text, e.z(s * 0.25 * o.n), MONO_R, m.glyph(), e.z(s * 0.08 * o.n), e.x(cx), e.y(cy), m.col(ink), e.z(s * 0.006));
+    }
+    let e = o.el("graph", s);
+    if e.show {
+        let h = tail(&m.hist, 60);
+        let (gx, gw, gy, gh) = (e.x(cx - s * 0.3), e.z(s * 0.6), e.y(cy + s * 0.05), e.z(s * 0.12));
+        line(pm, gx, gy + gh, gx + gw, gy + gh, e.z(s * 0.002), rgba(ink, 0.14));
+        if h.len() >= 2 {
+            let lo = h.iter().copied().fold(f64::MAX, f64::min);
+            let hi = h.iter().copied().fold(f64::MIN, f64::max);
+            let span = (hi - lo).max(1.0);
+            let pts: Vec<(f32, f32)> = h.iter().enumerate().map(|(i, v)| (gx + gw * (60 - h.len() + i) as f32 / 59.0, gy + gh - ((v - lo) / span) as f32 * gh * 0.9)).collect();
+            let mut area = pts.clone();
+            area.push((pts[pts.len() - 1].0, gy + gh));
+            area.push((pts[0].0, gy + gh));
+            poly(pm, &area, rgba(acc, 0.12));
+            polyline(pm, &pts, e.z(s * 0.006), rgba(acc, 1.0));
+            let (lx, ly) = pts[pts.len() - 1];
+            circle(pm, lx, ly, e.z(s * 0.013), rgba(acc, 1.0));
+            circle(pm, lx, ly, e.z(s * 0.0055), rgba([255, 255, 255], 1.0));
+        }
+    }
+    let e = o.el("divider", s);
+    if e.show {
+        line(pm, e.x(cx - s * 0.3), e.y(cy + s * 0.215), e.x(cx + s * 0.3), e.y(cy + s * 0.215), e.z(s * 0.002), rgba(ink, 0.14));
+    }
+    let e = o.el("sub_label", s);
+    if e.show {
+        txt(f, pm, MONO, &s2.tag, e.z(s * 0.043 * o.l), e.x(cx - s * 0.3), e.y(cy + s * 0.29), 0, muted, 1.0, e.z(s * 0.008));
+    }
+    let e = o.el("sub_value", s);
+    if e.show {
+        f.draw(pm, MONO, &s2.short(), e.z(s * 0.06 * o.l), e.x(cx + s * 0.3), e.y(cy + s * 0.295), 2, sub_col(s2, ink), 1.0);
+    }
+}
+
+/// J: heartbeat. Patient-monitor white with a pulse trace that beats faster as the reading climbs.
+fn heartbeat(pm: &mut Pixmap, f: &mut Fonts, st: &mut ScreenState, m: &Rd, s2: &Rd, t: f32, o: O) {
+    let s = pm.width() as f32;
+    let (cx, cy) = (s / 2.0, s / 2.0);
+    let acc = o.acc.unwrap_or(hex("#e5484d"));
+    let (ink, muted) = (hex("#121417"), hex("#5e646d"));
+    cached(st, pm, format!("heart{s}"), |p| {
+        p.fill(rgba([255, 255, 255], 1.0));
+        let step = s * 0.05;
+        let mut k = 0;
+        let mut v = 0.0;
+        while v < s {
+            let c = if k % 5 == 0 { rgba(hex("#f6d5d7"), 1.0) } else { rgba(hex("#fbeaeb"), 1.0) };
+            line(p, v, 0.0, v, s, s * 0.0016, c);
+            line(p, 0.0, v, s, v, s * 0.0016, c);
+            v += step;
+            k += 1;
+        }
+    });
+    let bps = 0.6 + 1.6 * m.frac();
+    let now = (t * bps).fract();
+    let e = o.el("dot", s);
+    if e.show {
+        let lw = f.width(BOLD, &m.name, s * 0.043 * o.l) + s * 0.012 * (m.name.chars().count().saturating_sub(1)) as f32;
+        let pulse = (-((now - 0.34) / 0.08).powi(2)).exp();
+        let (dx, dy) = (e.x(cx + s * 0.018 - lw / 2.0 - s * 0.04), e.y(cy - s * 0.247));
+        glow(pm, dx, dy, e.z(s * 0.035), acc, 0.35 * pulse);
+        circle(pm, dx, dy, e.z(s * 0.011 * (1.0 + 0.3 * pulse)), rgba(acc, 1.0));
+    }
+    let e = o.el("label", s);
+    if e.show {
+        txt(f, pm, BOLD, &m.name, e.z(s * 0.043 * o.l), e.x(cx + s * 0.018), e.y(cy - s * 0.235), 1, acc, 1.0, e.z(s * 0.012));
+    }
+    let e = o.el("num", s);
+    if e.show {
+        num_unit(f, pm, BLACK, &m.text, e.z(s * 0.24 * o.n), BOLD, m.glyph(), e.z(s * 0.08 * o.n), e.x(cx), e.y(cy + s * 0.02), m.col(ink), e.z(s * 0.006));
+    }
+    let e = o.el("trace", s);
+    if e.show {
+        let (x0, w, yb, amp) = (e.x(cx - s * 0.4), e.z(s * 0.8), e.y(cy + s * 0.15), e.z(s * 0.075));
+        let n = 160;
+        let pts: Vec<(f32, f32)> = (0..n)
+            .map(|i| {
+                let xn = i as f32 / (n - 1) as f32;
+                let ph = ((xn * 2.6 - t * bps) % 1.0 + 1.0) % 1.0;
+                (x0 + w * xn, yb + heartbeat_wave(ph) * amp)
+            })
+            .collect();
+        for q in 0..4 {
+            let a = q * n / 4;
+            let b = ((q + 1) * n / 4).min(n - 1);
+            polyline(pm, &pts[a..=b], e.z(s * 0.0065), rgba(acc, 0.35 + 0.65 * (q as f32 + 1.0) / 4.0));
+        }
+        let (hx, hy) = pts[n - 1];
+        glow(pm, hx, hy, e.z(s * 0.04), acc, 0.5);
+        circle(pm, hx, hy, e.z(s * 0.01), rgba(acc, 1.0));
+    }
+    let e = o.el("sub_value", s);
+    if e.show {
+        let (pw, ph) = (e.z(s * 0.38), e.z(s * 0.08));
+        let (px, py) = (e.x(cx) - pw / 2.0, e.y(cy + s * 0.24));
+        stroke_rrect(pm, px, py, pw, ph, ph / 2.0, e.z(s * 0.003), rgba(ink, 0.14));
+        f.draw(pm, BOLD, &format!("{}  {}", s2.tag, s2.short()), e.z(s * 0.043 * o.l), e.x(cx), py + ph * 0.68, 1, sub_col(s2, muted), 1.0);
+    }
+}
+
+/// K: equalizer. Columns of the last readings rise behind a heavy number.
+fn equalizer(pm: &mut Pixmap, f: &mut Fonts, st: &mut ScreenState, m: &Rd, s2: &Rd, o: O) {
+    let s = pm.width() as f32;
+    let (cx, cy) = (s / 2.0, s / 2.0);
+    let acc = o.acc.unwrap_or(hex("#0b7cff"));
+    let (ink, muted) = (hex("#0b0d12"), hex("#5c6370"));
+    cached(st, pm, format!("eq{s}"), |p| p.fill(rgba([255, 255, 255], 1.0)));
+    let e = o.el("columns", s);
+    if e.show {
+        let n = 24;
+        let h = tail(&m.hist, n);
+        let top = (h.iter().copied().fold(0.0f64, f64::max) * 1.25).max(1.0); // tallest recent reading near the top
+        let (x0, span, yb, maxh) = (e.x(cx - s * 0.34), e.z(s * 0.68), e.y(cy + s * 0.19), e.z(s * 0.36));
+        let cw = span / n as f32;
+        let tint = mix(acc, [255, 255, 255], 0.84);
+        for i in 0..n {
+            let v = if i + h.len() >= n { h[i + h.len() - n] } else { 0.0 };
+            let hh = ((v / top) as f32 * maxh).max(e.z(s * 0.02));
+            let last = i == n - 1;
+            rrect(pm, x0 + i as f32 * cw + cw * 0.15, yb - hh, cw * 0.7, hh, cw * 0.35, rgba(if last { acc } else { tint }, 1.0));
+        }
+    }
+    let e = o.el("label", s);
+    if e.show {
+        txt(f, pm, SEMI, &m.name, e.z(s * 0.043 * o.l), e.x(cx), e.y(cy - s * 0.25), 1, muted, 1.0, e.z(s * 0.014));
+    }
+    let e = o.el("num", s);
+    if e.show {
+        num_unit(f, pm, BLACK, &m.text, e.z(s * 0.22 * o.n), BOLD, m.glyph(), e.z(s * 0.075 * o.n), e.x(cx), e.y(cy + s * 0.05), m.col(ink), e.z(s * 0.006));
+    }
+    let e = o.el("sub_value", s);
+    if e.show {
+        let line_txt = format!("{} {}", s2.tag, s2.short());
+        let px = e.z(s * 0.044 * o.l);
+        let wd = f.width(SEMI, &line_txt, px);
+        circle(pm, e.x(cx + s * 0.016) - wd / 2.0 - e.z(s * 0.028), e.y(cy + s * 0.275), e.z(s * 0.011), rgba(sub_col(s2, acc), 1.0));
+        f.draw(pm, SEMI, &line_txt, px, e.x(cx + s * 0.016), e.y(cy + s * 0.29), 1, sub_col(s2, ink), 1.0);
+    }
+}
+
+/// L: split. A white top for the big number, a grey band for the second reading, a meter between.
+fn split(pm: &mut Pixmap, f: &mut Fonts, st: &mut ScreenState, m: &Rd, s2: &Rd, o: O) {
+    let s = pm.width() as f32;
+    let (cx, cy) = (s / 2.0, s / 2.0);
+    let acc = o.acc.unwrap_or(hex("#f97316"));
+    let (ink, muted) = (hex("#101418"), hex("#5f6775"));
+    let yb = cy + s * 0.13;
+    cached(st, pm, format!("split{s}"), |p| {
+        p.fill(rgba([255, 255, 255], 1.0));
+        rect(p, 0.0, yb, s, s - yb, rgba(hex("#eef1f5"), 1.0));
+    });
+    let e = o.el("label", s);
+    if e.show {
+        txt(f, pm, SEMI, &m.name, e.z(s * 0.043 * o.l), e.x(cx), e.y(cy - s * 0.23), 1, muted, 1.0, e.z(s * 0.014));
+    }
+    let e = o.el("num", s);
+    if e.show {
+        num_unit(f, pm, BOLD, &m.text, e.z(s * 0.25 * o.n), SEMI, m.glyph(), e.z(s * 0.085 * o.n), e.x(cx), e.y(cy + s * 0.06), m.col(ink), e.z(s * 0.006));
+    }
+    let e = o.el("meter", s);
+    if e.show {
+        let (x0, w, y, h) = (e.x(cx - s * 0.34), e.z(s * 0.68), e.y(yb - s * 0.006), e.z(s * 0.012));
+        rrect(pm, x0, y, w, h, h / 2.0, rgba(ink, 0.08));
+        rrect(pm, x0, y, (w * m.frac()).max(h), h, h / 2.0, rgba(m.col(acc), 1.0));
+    }
+    let e = o.el("sub_label", s);
+    if e.show {
+        txt(f, pm, SEMI, &s2.tag, e.z(s * 0.043 * o.l), e.x(cx - s * 0.26), e.y(cy + s * 0.255), 0, muted, 1.0, e.z(s * 0.01));
+    }
+    let e = o.el("sub_value", s);
+    if e.show {
+        f.draw(pm, BOLD, &s2.short(), e.z(s * 0.075 * o.l), e.x(cx + s * 0.26), e.y(cy + s * 0.265), 2, sub_col(s2, ink), 1.0);
+    }
+    let e = o.el("sub_bar", s);
+    if e.show {
+        let (x0, w, y, h) = (e.x(cx - s * 0.26), e.z(s * 0.52), e.y(cy + s * 0.305), e.z(s * 0.016));
+        rrect(pm, x0, y, w, h, h / 2.0, rgba(hex("#dce1e8"), 1.0));
+        rrect(pm, x0, y, (w * s2.frac()).max(h), h, h / 2.0, rgba(sub_col(s2, acc), 1.0));
+    }
+}
+
+/// M: halo. A thin violet ring fills with the reading; a mini graph of the last readings inside.
+fn halo(pm: &mut Pixmap, f: &mut Fonts, st: &mut ScreenState, m: &Rd, s2: &Rd, o: O) {
+    let s = pm.width() as f32;
+    let (cx, cy) = (s / 2.0, s / 2.0);
+    let acc = o.acc.unwrap_or(hex("#7c3aed"));
+    let (ink, muted) = (hex("#141225"), hex("#625f78"));
+    cached(st, pm, format!("halo{s}"), |p| p.fill(rgba(hex("#f5f6fb"), 1.0)));
+    let e = o.el("ring", s);
+    if e.show {
+        let (rx, ry, r, w) = (e.x(cx), e.y(cy), e.z(s * 0.41), e.z(s * 0.02));
+        ring(pm, rx, ry, r, w, rgba(hex("#e3e5ef"), 1.0));
+        let (a0, a1) = (-PI / 2.0, -PI / 2.0 + TAU * m.frac().max(0.003));
+        arc(pm, rx, ry, r, a0, a1, w, rgba(m.col(acc), 1.0));
+        let (sx, sy) = at(rx, ry, a0, r);
+        circle(pm, sx, sy, w / 2.0, rgba(m.col(acc), 1.0));
+        let (ex, ey) = at(rx, ry, a1, r);
+        glow(pm, ex, ey, e.z(s * 0.05), acc, 0.3);
+        circle(pm, ex, ey, w / 2.0 + e.z(s * 0.004), rgba([255, 255, 255], 1.0));
+        circle(pm, ex, ey, w / 2.0 - e.z(s * 0.002), rgba(m.col(acc), 1.0));
+    }
+    let e = o.el("label", s);
+    if e.show {
+        txt(f, pm, SEMI, &m.name, e.z(s * 0.042 * o.l), e.x(cx), e.y(cy - s * 0.17), 1, muted, 1.0, e.z(s * 0.014));
+    }
+    let e = o.el("num", s);
+    if e.show {
+        num_unit(f, pm, SEMI, &m.text, e.z(s * 0.22 * o.n), TEXT, m.glyph(), e.z(s * 0.075 * o.n), e.x(cx), e.y(cy + s * 0.04), m.col(ink), e.z(s * 0.006));
+    }
+    let e = o.el("graph", s);
+    if e.show {
+        let n = 16;
+        let h = tail(&m.hist, n);
+        let top = h.iter().copied().fold(1.0f64, f64::max);
+        let (x0, span, yb, maxh) = (e.x(cx - s * 0.16), e.z(s * 0.32), e.y(cy + s * 0.17), e.z(s * 0.07));
+        let cw = span / n as f32;
+        for i in 0..n {
+            let v = if i + h.len() >= n { h[i + h.len() - n] } else { 0.0 };
+            let hh = ((v / top) as f32 * maxh).max(e.z(s * 0.008));
+            let c = if i == n - 1 { acc } else { mix(acc, [255, 255, 255], 0.62) };
+            rrect(pm, x0 + i as f32 * cw + cw * 0.18, yb - hh, cw * 0.64, hh, cw * 0.3, rgba(c, 1.0));
+        }
+    }
+    let e = o.el("sub_value", s);
+    if e.show {
+        f.draw(pm, SEMI, &format!("{} {}", s2.tag, s2.short()), e.z(s * 0.05 * o.l), e.x(cx), e.y(cy + s * 0.252), 1, sub_col(s2, ink), 1.0);
     }
 }

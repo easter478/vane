@@ -131,7 +131,7 @@
               </div>
               <div id="scr-face-opts" style="display:grid;gap:14px">
                 <div class="row2">
-                  <label class="field"><span>Number size <b id="scr-num-v"></b></span><input type="range" id="scr-num" min="0.6" max="1.6" step="0.05"></label>
+                  <label class="field"><span>Number size <b id="scr-num-v"></b></span><input type="range" id="scr-num" min="0.6" max="5" step="0.05"></label>
                   <label class="field"><span>Label size <b id="scr-lbl-v"></b></span><input type="range" id="scr-lbl" min="0.6" max="1.8" step="0.05"></label>
                 </div>
                 <div class="field"><span>Design colour</span><div class="swatches"><input type="color" id="scr-fcol" aria-label="Design colour"><button class="btn small" id="scr-fcol-reset">Use the design's own</button></div></div>
@@ -162,9 +162,9 @@
           <div class="box">
             <h3>Warnings <span class="muted">On every screen and design</span></h3>
             <div style="display:grid;gap:14px">
-              <p class="small muted" style="margin:0">At the medium step a number turns yellow and pulses. At the high step it flashes red. FPS warns when it drops; the others warn when they climb.</p>
+              <p class="small muted" style="margin:0">At the medium step a number turns yellow, at the high step red. Number blinks fades it in and out; Number pulses keeps it lit and readable the whole time; Whole screen tints the screen. FPS warns when it drops; the others warn when they climb.</p>
               <div id="alert-rules" style="display:grid;gap:12px"></div>
-              <div class="field"><span>What flashes</span><div class="seg" id="alert-style"><button data-v="text">Only the number</button><button data-v="screen">The whole screen</button></div></div>
+              <div class="field"><span>What flashes</span><div class="seg" id="alert-style"><button data-v="text">Number blinks</button><button data-v="pulse">Number pulses</button><button data-v="screen">Whole screen</button></div></div>
               <div class="setrow"><div class="t"><b>Green while fine</b><span>Shows these readings in green until they reach the medium step.</span></div><button class="switch" role="switch" id="alert-green"></button></div>
             </div>
           </div>
@@ -293,6 +293,13 @@
               <div class="set"><div class="t"><b>Closing the window keeps Vane in the tray</b><span>Turn off to quit Vane with the close button.</span></div><button class="switch" role="switch" id="set-tray"></button></div>
               <div class="set"><div class="t"><b>Screens on</b><span>Turn every screen off without quitting.</span></div><button class="switch" role="switch" id="set-screens"></button></div>
               <div class="set"><div class="t"><b>Keep MSI Afterburner running</b><span>Starts them again if they were closed. CPU temperature comes from Afterburner.</span></div><button class="switch" role="switch" id="set-ab"></button></div>
+            </div>
+          </div>
+          <div class="box">
+            <h3>Share stats on the network</h3>
+            <div class="set-list">
+              <div class="set"><div class="t"><b>Share FPS, frame times and temperatures</b><span id="share-state">Read-only, for the Proxmox PC Stats page and the Lian Li Universal Screen.</span></div><button class="switch" role="switch" id="set-share"></button></div>
+              <div class="set"><div class="t"><b>Who may read them</b><span>Addresses or ranges, comma-separated. Port <span id="share-port">8792</span>.</span></div><input type="text" id="set-share-allow" spellcheck="false" style="width:190px"></div>
             </div>
           </div>
           <div class="box">

@@ -11,6 +11,7 @@ mod openrgb;
 mod openrgb_client;
 mod render;
 mod sensors;
+mod share;
 mod system;
 mod tinyuz;
 mod usb;
@@ -312,6 +313,7 @@ fn main() {
         return;
     }
     let engine = Engine::start();
+    share::start(engine.clone());
     let start_hidden = std::env::args().any(|a| a == "--tray");
     {
         let auto = engine.cfg.read().start_with_windows;
