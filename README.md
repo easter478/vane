@@ -138,6 +138,10 @@ That gives the portable exe at `src-tauri/target/release/vane.exe`. For the inst
 
 `tools/deploy.sh` builds and installs Vane on a Windows PC over SSH from a Mac or Linux machine. Put `VANE_PC=user@host` in `tools/pc.env` first.
 
+### Vane Probe (device check for unsupported Lian Li hardware)
+
+`tools/probe` is a small console tool for owners of Lian Li devices Vane doesn't support yet, starting with the original HydroShift LCD (and the Galahad II LCD / Vision, which use the same protocol). It lists the Lian Li USB and HID devices Windows sees, reads the cooler's firmware, fan and pump speeds and coolant temperature, and can show a test picture on the cooler screen if the owner agrees. It saves a zip on the Desktop to send back. It doesn't change pump or fan speeds, and it hides the PC and user names. Build it with `cargo build --release` in `tools/probe`.
+
 ## How it works
 
 | Part | File |
